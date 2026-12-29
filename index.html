@@ -95,7 +95,7 @@ body {
 
 	<script>
 (function () {
-	const echt = window.fetch, delen = 8, maat = 427232040;
+	const echt = window.fetch, delen = 9, maat = 446941356;
 	window.fetch = function (bron, opties) {
 		if (!String(bron && bron.url || bron).split('?')[0].endsWith('index.pck')) return echt(bron, opties);
 		let i = 0, lezer = null;
@@ -104,7 +104,7 @@ body {
 				for (;;) {
 					if (!lezer) {
 						if (i >= delen) { uit.close(); return; }
-						const antwoord = await echt('pakket/' + String(i++).padStart(2, '0') + '.bin?v=993f7f55');
+						const antwoord = await echt('pakket/' + String(i++).padStart(2, '0') + '.bin?v=a7272fba');
 						if (!antwoord.ok) throw new Error('Een deel van het spel is niet geladen. Ververs de pagina.');
 						lezer = antwoord.body.getReader();
 					}
@@ -324,7 +324,7 @@ addEventListener('DOMContentLoaded', () => {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":427232040,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":446941356,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 

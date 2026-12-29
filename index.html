@@ -95,7 +95,7 @@ body {
 
 	<script>
 (function () {
-	const echt = window.fetch, delen = 6, maat = 333123228;
+	const echt = window.fetch, delen = 7, maat = 356768828;
 	window.fetch = function (bron, opties) {
 		if (!String(bron && bron.url || bron).split('?')[0].endsWith('index.pck')) return echt(bron, opties);
 		let i = 0, lezer = null;
@@ -104,7 +104,7 @@ body {
 				for (;;) {
 					if (!lezer) {
 						if (i >= delen) { uit.close(); return; }
-						const antwoord = await echt('pakket/' + String(i++).padStart(2, '0') + '.bin');
+						const antwoord = await echt('pakket/' + String(i++).padStart(2, '0') + '.bin?v=dd3b7872');
 						if (!antwoord.ok) throw new Error('Een deel van het spel is niet geladen. Ververs de pagina.');
 						lezer = antwoord.body.getReader();
 					}
@@ -117,6 +117,162 @@ body {
 		});
 		return Promise.resolve(new Response(rij.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Length': String(maat) } }));
 	};
+})();
+</script>
+<script>
+// Bouwt shaders pas als ze nodig zijn, en op de achtergrond.
+// Godot maakt van elk materiaal meteen vier varianten en wacht op elke. In Chrome op Windows staat de
+// pagina dan minutenlang stil. Hier krijgt Godot direct antwoord. Het echte bouwen begint bij de eerste
+// tekenopdracht; tot het klaar is, wordt alleen dat ene ding overgeslagen.
+(function () {
+	const G = WebGL2RenderingContext.prototype, echt = {};
+	const COMPILE = 0x8B81, LINK = 0x8B82, UNIFORMS = 0x8B86, AF = 0x91B1, GEEN = 0xFFFFFFFF;
+	let gl = null, snel = null, nu = null, draait = null;
+	const wacht = new Set();
+	const stand = window.JochemShaders = { gebouwd: 0, bezig: 0, fout: 0 };
+	const pak = (naam, f) => { echt[naam] = G[naam]; G[naam] = f; };
+
+	function ontleed(p) {
+		// Een lijst van alle uniforms in de tekst. Wat later niet blijkt te bestaan, wordt gewoon genegeerd.
+		p.namen = new Map(); p.blokken = [];
+		for (const s of p.shaders) {
+			const t = s.bron.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, ''), vast = {};
+			for (const m of t.matchAll(/^\s*#define\s+(\w+)\s+(\d+)\b/gm)) vast[m[1]] = +m[2];
+			for (const m of t.matchAll(/\buniform\s+(\w+)\s*\{/g)) if (!p.blokken.includes(m[1])) p.blokken.push(m[1]);
+			for (const m of t.matchAll(/\buniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+([^;{}]+);/g))
+				for (const deel of m[1].split(',')) {
+					const d = deel.trim().match(/^(\w+)\s*(?:\[\s*(\w+)\s*\])?/);
+					if (d) p.namen.set(d[1], d[2] ? (+d[2] || vast[d[2]] || 64) : 1);
+				}
+		}
+		p.lijst = [...p.namen];
+		p.wereld = !p.terug && p.shaders.some(s => s.bron.includes('uniform OmniLightData'));
+	}
+	function begin(p) {
+		for (const s of p.shaders) { echt.shaderSource.call(gl, s, s.bron); echt.compileShader.call(gl, s); echt.attachShader.call(gl, p, s); }
+		echt.linkProgram.call(gl, p);
+		p.fase = 1; wacht.add(p); stand.bezig = wacht.size;
+	}
+	function rond(p) {
+		wacht.delete(p); stand.bezig = wacht.size;
+		if (!echt.getProgramParameter.call(gl, p, LINK)) {
+			p.fase = 3; stand.fout++;
+			console.error('Shader mislukt', echt.getProgramInfoLog.call(gl, p), ...p.shaders.map(s => echt.getShaderInfoLog.call(gl, s)));
+			return;
+		}
+		p.fase = 2; stand.gebouwd++;
+		echt.useProgram.call(gl, p); draait = p;
+		for (const [i, plek] of p.bind) { const k = echt.getUniformBlockIndex.call(gl, p, p.blokken[i]); if (k !== GEEN) echt.uniformBlockBinding.call(gl, p, k, plek); }
+		for (const [naam, [f, rest]] of p.stand) { const l = echt.getUniformLocation.call(gl, p, naam); if (l) echt[f].call(gl, l, ...rest); }
+		p.stand.clear();
+		for (const s of p.shaders) { if (s.weg) echt.deleteShader.call(gl, s); s.bron = ''; }
+	}
+	function klaar(p) {
+		if (p.fase === 2) { if (draait !== p) { echt.useProgram.call(gl, p); draait = p; } return true; }
+		if (p.fase === 3) return false;
+		if (!p.fase) begin(p);
+		// Alleen dingen in de 3D-wereld mogen even wegblijven. De rest, zoals menu's, moet meteen kloppen.
+		if (p.wereld && snel && !p.af) return false;
+		rond(p);
+		if (p.fase === 2) { echt.useProgram.call(gl, p); draait = p; }
+		return p.fase === 2;
+	}
+	function kijk() {
+		if (gl && snel) for (const p of wacht) if (echt.getProgramParameter.call(gl, p, AF)) { p.af = true; wacht.delete(p); stand.bezig = wacht.size; }
+		requestAnimationFrame(kijk);
+	}
+	requestAnimationFrame(kijk);
+	// Een regeltje onderin zolang er veel tegelijk gebouwd wordt.
+	addEventListener('DOMContentLoaded', () => {
+		const regel = document.createElement('div');
+		regel.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 16px;font:600 15px sans-serif;color:#fff;background:#0b1a1ccc;border-left:4px solid #ffc93c;pointer-events:none;z-index:9;display:none';
+		document.body.appendChild(regel);
+		setInterval(() => { const n = wacht.size; regel.style.display = n > 3 ? 'block' : 'none'; regel.textContent = 'Ulft wordt opgebouwd, nog ' + n; }, 200);
+	});
+
+	const eerste = c => { if (!gl) { gl = c; snel = c.getExtension('KHR_parallel_shader_compile'); } };
+	pak('createShader', function (soort) { eerste(this); return echt.createShader.call(this, soort); });
+	pak('createProgram', function () {
+		eerste(this);
+		const p = echt.createProgram.call(this);
+		if (this === gl) { p.eigen = true; p.shaders = []; p.fase = 0; p.bind = new Map(); p.stand = new Map(); }
+		return p;
+	});
+	pak('shaderSource', function (s, t) { if (this !== gl) return echt.shaderSource.call(this, s, t); s.bron = t; });
+	pak('compileShader', function (s) { if (this !== gl) return echt.compileShader.call(this, s); });
+	pak('getShaderParameter', function (s, w) { return this === gl && w === COMPILE ? true : echt.getShaderParameter.call(this, s, w); });
+	pak('getShaderInfoLog', function (s) { return this === gl ? '' : echt.getShaderInfoLog.call(this, s); });
+	pak('attachShader', function (p, s) { if (!p.eigen) return echt.attachShader.call(this, p, s); p.shaders.push(s); });
+	pak('deleteShader', function (s) { if (this !== gl || !s || !s.bron) return echt.deleteShader.call(this, s); s.weg = true; });
+	pak('deleteProgram', function (p) { if (p && p.eigen) { wacht.delete(p); stand.bezig = wacht.size; if (nu === p) nu = null; if (draait === p) draait = null; } return echt.deleteProgram.call(this, p); });
+	pak('linkProgram', function (p) { if (!p.eigen) return echt.linkProgram.call(this, p); ontleed(p); });
+	pak('getProgramInfoLog', function (p) { return p.eigen && p.fase < 2 ? '' : echt.getProgramInfoLog.call(this, p); });
+	pak('getProgramParameter', function (p, w) {
+		if (!p.eigen) return echt.getProgramParameter.call(this, p, w);
+		if (w === LINK) return p.fase !== 3;
+		if (w === UNIFORMS) return p.lijst.length;
+		if (p.fase < 2) { if (!p.fase) begin(p); rond(p); }
+		return echt.getProgramParameter.call(this, p, w);
+	});
+	pak('getAttribLocation', function (p, n) { if (p.eigen && p.fase < 2) { if (!p.fase) begin(p); rond(p); if (nu !== p) draait = null; } return echt.getAttribLocation.call(this, p, n); });
+	pak('getActiveUniform', function (p, i) { if (!p.eigen) return echt.getActiveUniform.call(this, p, i); const [n, k] = p.lijst[i]; return { name: k > 1 ? n + '[0]' : n, size: k, type: 0 }; });
+	pak('getUniformBlockIndex', function (p, n) { if (!p.eigen) return echt.getUniformBlockIndex.call(this, p, n); const i = p.blokken.indexOf(n); return i < 0 ? GEEN : i; });
+	pak('uniformBlockBinding', function (p, i, plek) {
+		if (!p.eigen) return echt.uniformBlockBinding.call(this, p, i, plek);
+		p.bind.set(i, plek);
+		if (p.fase === 2) { const k = echt.getUniformBlockIndex.call(gl, p, p.blokken[i]); if (k !== GEEN) echt.uniformBlockBinding.call(gl, p, k, plek); }
+	});
+	pak('getUniformLocation', function (p, n) { return p.eigen ? { p, n, l: undefined } : echt.getUniformLocation.call(this, p, n); });
+	pak('transformFeedbackVaryings', function (p, v, m) { p.terug = true; if (!p.eigen) return echt.transformFeedbackVaryings.call(this, p, v, m); return echt.transformFeedbackVaryings.call(this, p, v, m); });
+	pak('useProgram', function (p) {
+		if (p && !p.eigen) { nu = null; draait = null; return echt.useProgram.call(this, p); }
+		nu = p;
+		if (!p || p.fase === 2) { echt.useProgram.call(this, p); draait = p; }
+	});
+	for (const f of Object.getOwnPropertyNames(G).filter(n => /^uniform(Matrix)?\d/.test(n))) pak(f, function (plek, ...rest) {
+		if (!plek || plek.p === undefined) return echt[f].call(this, plek, ...rest);
+		const p = plek.p;
+		if (p.fase === 2) {
+			if (plek.l === undefined) plek.l = echt.getUniformLocation.call(gl, p, plek.n);
+			if (plek.l) echt[f].call(gl, plek.l, ...rest);
+			return;
+		}
+		// Nog niet gebouwd: onthoud de laatste waarde. Reeksen wijzen naar het geheugen van het spel, dus kopiëren.
+		const i = rest.findIndex(x => ArrayBuffer.isView(x));
+		if (i >= 0) { const [reeks, van, n] = rest.slice(i); rest = [...rest.slice(0, i), van === undefined ? reeks.slice() : reeks.slice(van, van + n)]; }
+		p.stand.set(plek.n, [f, rest]);
+	});
+	for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) pak(f, function (...a) {
+		if (this === gl && nu && !(nu.fase === 2 && draait === nu) && !klaar(nu)) return;
+		return echt[f].apply(this, a);
+	});
+	// Bij het opbouwen leest Godot vormen terug van de videokaart, duizenden keren, en wacht elke keer. In de
+	// eerste minuut bewaren we daarom zelf een kopie van wat erheen gaat. Daarna wordt die weggegooid.
+	const ARRAY = 34962, INDEX = 34963, bij = new Map();
+	let kopie = new WeakMap(), bewaar = true;
+	pak('bindBuffer', function (doel, b) { if (this === gl) bij.set(doel, b); return echt.bindBuffer.call(this, doel, b); });
+	pak('bindVertexArray', function (v) { if (this === gl) bij.delete(INDEX); return echt.bindVertexArray.call(this, v); });
+	pak('bufferData', function (doel, data, soort, van, n) {
+		const b = this === gl && bewaar ? bij.get(doel) : null;
+		if (b) { if (ArrayBuffer.isView(data) && (doel === ARRAY || doel === INDEX)) kopie.set(b, new Uint8Array(data.buffer, data.byteOffset + (van || 0) * data.BYTES_PER_ELEMENT, n ? n * data.BYTES_PER_ELEMENT : data.byteLength - (van || 0) * data.BYTES_PER_ELEMENT).slice()); else kopie.delete(b); }
+		return van === undefined ? echt.bufferData.call(this, doel, data, soort) : echt.bufferData.call(this, doel, data, soort, van, n);
+	});
+	pak('bufferSubData', function (doel, plek, data, van, n) {
+		const b = this === gl && bewaar ? bij.get(doel) : null, k = b && kopie.get(b);
+		if (k) { const s = data.BYTES_PER_ELEMENT, d = new Uint8Array(data.buffer, data.byteOffset + (van || 0) * s, n ? n * s : data.byteLength - (van || 0) * s); if (plek + d.length <= k.length) k.set(d, plek); else kopie.delete(b); }
+		return van === undefined ? echt.bufferSubData.call(this, doel, plek, data) : echt.bufferSubData.call(this, doel, plek, data, van, n);
+	});
+	pak('getBufferSubData', function (doel, plek, uit, van, n) {
+		const b = this === gl && bewaar ? bij.get(doel) : null, k = b && kopie.get(b);
+		if (k && uit.BYTES_PER_ELEMENT === 1 && plek + n <= k.length) { stand.kopie = (stand.kopie || 0) + 1; uit.set(k.subarray(plek, plek + n), van || 0); return; }
+		stand.terug = (stand.terug || 0) + 1;
+		return echt.getBufferSubData.call(this, doel, plek, uit, van, n);
+	});
+	pak('copyBufferSubData', function (a, b, ...r) { const d = bij.get(b); if (d) kopie.delete(d); return echt.copyBufferSubData.call(this, a, b, ...r); });
+	pak('bindBufferBase', function (doel, i, b) { if (this === gl) { bij.set(doel, b); if (doel === 0x8C8E && b) kopie.delete(b); } return echt.bindBufferBase.call(this, doel, i, b); });
+	pak('bindBufferRange', function (doel, i, b, ...r) { if (this === gl) { bij.set(doel, b); if (doel === 0x8C8E && b) kopie.delete(b); } return echt.bindBufferRange.call(this, doel, i, b, ...r); });
+	setInterval(() => { if (bewaar && stand.gebouwd > 20) { stand.oud = (stand.oud || 0) + 1; if (stand.oud > 9) { bewaar = false; kopie = new WeakMap(); } } }, 5000);
+	pak('beginTransformFeedback', function (m) { if (this === gl && nu) klaar(nu); return echt.beginTransformFeedback.call(this, m); });
 })();
 </script>
 <meta name="robots" content="noindex, nofollow">
@@ -138,7 +294,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":333123228,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":356768828,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 

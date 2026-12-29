@@ -95,7 +95,7 @@ body {
 
 	<script>
 (function () {
-	const echt = window.fetch, delen = 7, maat = 356768828;
+	const echt = window.fetch, delen = 8, maat = 427232040;
 	window.fetch = function (bron, opties) {
 		if (!String(bron && bron.url || bron).split('?')[0].endsWith('index.pck')) return echt(bron, opties);
 		let i = 0, lezer = null;
@@ -104,7 +104,7 @@ body {
 				for (;;) {
 					if (!lezer) {
 						if (i >= delen) { uit.close(); return; }
-						const antwoord = await echt('pakket/' + String(i++).padStart(2, '0') + '.bin?v=dd3b7872');
+						const antwoord = await echt('pakket/' + String(i++).padStart(2, '0') + '.bin?v=993f7f55');
 						if (!antwoord.ok) throw new Error('Een deel van het spel is niet geladen. Ververs de pagina.');
 						lezer = antwoord.body.getReader();
 					}
@@ -275,6 +275,36 @@ body {
 	pak('beginTransformFeedback', function (m) { if (this === gl && nu) klaar(nu); return echt.beginTransformFeedback.call(this, m); });
 })();
 </script>
+<style>
+#jochem{position:fixed;inset:0;z-index:9;background:#0b1a1c url(laadbeeld.webp) center 40%/cover;color:#fff4dc;font-family:Barlow Condensed,Arial Narrow,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:9vh;box-sizing:border-box;transition:opacity .9s;overflow:hidden}
+#jochem:before{content:"";position:absolute;inset:0;background:linear-gradient(#07111455 0,#07111433 38%,#071114e6 72%,#071114 100%)}
+#jochem>*{position:relative}
+#jochem .z{position:absolute;left:61%;top:18%;font:italic 800 44px Barlow Condensed,Arial Narrow,Arial,sans-serif;color:#ffe08a;opacity:0;animation:zz 3.6s ease-in infinite}
+#jochem .z:nth-child(2){animation-delay:1.2s;font-size:60px}#jochem .z:nth-child(3){animation-delay:2.4s;font-size:78px}
+@keyframes zz{0%{transform:translate(0,30px);opacity:0}25%{opacity:.9}100%{transform:translate(70px,-90px) rotate(12deg);opacity:0}}
+#jochem h1{font-size:clamp(34px,6.4vw,92px);font-style:italic;margin:0;letter-spacing:.02em;line-height:1}
+#jochem p{font-size:20px;color:#9fb8b4;margin:14px 0 0}
+#jochem .baan{width:min(560px,74vw);height:10px;background:#ffffff1c;margin-top:30px;overflow:hidden;transform:skewX(-24deg)}
+#jochem .vol{height:100%;width:0;background:#ffc93c;transition:width .5s;position:relative;overflow:hidden}
+#jochem .vol:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff0 0,#fffb 50%,#fff0 100%);width:120px;animation:glijd 1.5s linear infinite}
+@keyframes glijd{from{transform:translateX(-140px)}to{transform:translateX(620px)}}
+@media (prefers-reduced-motion:reduce){#jochem .z,#jochem .vol:after{animation:none}}
+</style>
+<script>
+addEventListener('DOMContentLoaded', () => {
+	const d = document.createElement('div'); d.id = 'jochem';
+	d.innerHTML = '<b class="z">z</b><b class="z">Z</b><b class="z">Z</b><h1>JOCHEM SIMULATOR</h1><p>Ulft wordt opgehaald</p><div class="baan"><div class="vol"></div></div>';
+	document.body.append(d);
+	const p = d.querySelector('p'), v = d.querySelector('.vol'), balk = document.getElementById('status-progress'), melding = document.getElementById('status-notice');
+	const kijk = setInterval(() => {
+		if (balk && balk.max > 1) v.style.width = 50 * balk.value / balk.max + '%';
+		if (melding && melding.style.display === 'block') { clearInterval(kijk); d.remove(); }
+	}, 250);
+	window.jochemZeg = (deel, tekst) => { clearInterval(kijk); v.style.width = 100 * deel + '%'; p.textContent = tekst; };
+	window.jochemKlaar = () => { clearInterval(kijk); v.style.width = '100%'; d.style.opacity = 0; d.style.pointerEvents = 'none'; setTimeout(() => d.remove(), 1000); };
+});
+</script>
+
 <meta name="robots" content="noindex, nofollow">
 </head>
 	<body>
@@ -294,7 +324,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":356768828,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":427232040,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 

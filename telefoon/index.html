@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>Jochem Simulator</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #242424;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+	<script>
+(function () {
+	const echt = window.fetch, stukken = ["1bbfa632b78ce1f8", "5a8b96a2e4aadc20", "7f6fa739aeeb5297", "3c5bb8bf0bf518e0", "2ffde9d28715f292", "d206d830c9f5eb35", "938cbe4b9717b1ac", "f14bc611b6e23bc4", "d59ded4a6e5ebcf9", "2d62658eec94303b", "2b5419bb2c6bcd21", "358cf8f3c4fb60fd", "36c75427022399d2", "ee05e7e7de7c0ce0", "bd010dfbe03929e0", "acaa2bb4d2dfcc7d", "0d0c78e4ce1a56dc", "8644f30a0aab625c", "8d7fa7e66db7dbd6", "3c7be1c11f539de9", "b3d06dd907cd6a34", "bbda343ed7e75292", "22547afd3be20ad2", "4c15291e88e1dc8f", "250d410e3342db52", "945a9b142666ff5a", "0f86abf11bd0d578", "1971a912145dddf6", "7699f2f6d05a94a2", "0ca7222fa394f73f", "f4476b9c68d212cd", "3995666790efdacc", "820af7512fb99f05", "35582a992d729168", "b60652357af1e933", "e11dfe9ec9ec4fba", "53fc04e88398ad85", "8483b21f6998aab1", "0c73cdbef4f9a314", "5f628f4cb673513b", "7033b97f70484a05", "33388d48e62507cc", "c2e75b6c0cc27b5f", "7df5551e36835618", "6650ea38f1a1ff50", "dc3af63054f13d7b", "41e20f5a75375965", "34fbbf300671e08d", "c899f9ca6390996c", "6cf5021ccfddcf39", "55b374019a444ef0", "abf5fb1c8a780442", "48da556ac7ef232f", "870e9b4ad6a79cea", "2882681cf6767c42", "06596c2dbab97758", "478f87e2b7448a66", "45ef13f80a461da5", "43a53dc7c1c699ed", "44d899c498152e94", "7a56a05eb20c0979", "5cf54ea27ae09aca", "bae44abbbf3bcd65", "322130abeea74558", "83519d7b511f4dfe", "40d94ecad96f5140", "61fdb71824e12929", "51ccbd9d6c7540ba", "70e8e7a1f1f32f03", "9469b1e412e6734d", "065d9ee6e8b9d26c", "ca9c73064e1f7643", "55b6196109d03ecf", "918e50f337c950b4", "340160c9fc805ede", "d760a39f4b4b2622", "7de669f9e6f10d3b", "1870468f27e8bbc8", "796e35c57a30c0da", "d0d19c8351f8e756", "b98bdba21e77f108", "09f2c9695698d31f", "767f42eaf3ec837d"], maat = 291503204, tegelijk = 4;
+	const kast = window.caches ? caches.open('jochem-telefoon').catch(() => null) : Promise.resolve(null);
+	async function haal(naam) {
+		// Eerst kijken of dit stuk er nog ligt van de vorige keer.
+		const pad = 'pakket/' + naam + '.bin', plank = await kast;
+		const oud = plank && await plank.match(pad).catch(() => null);
+		if (oud) return oud.arrayBuffer();
+		for (let keer = 0; ; keer++) {
+			try {
+				const antwoord = await echt(pad);
+				if (!antwoord.ok) throw new Error('status ' + antwoord.status);
+				const inhoud = await antwoord.arrayBuffer();
+				if (plank) plank.put(pad, new Response(inhoud)).catch(() => {});
+				return inhoud;
+			} catch (fout) {
+				if (keer >= 3) throw new Error('Een deel van het spel is niet geladen. Ververs de pagina.');
+				await new Promise(r => setTimeout(r, 1500 * (keer + 1)));
+			}
+		}
+	}
+	async function opruimen() {
+		const plank = await kast;
+		if (!plank) return;
+		for (const vraag of await plank.keys()) if (!stukken.includes(vraag.url.split('/').pop().replace('.bin', ''))) plank.delete(vraag);
+	}
+	window.fetch = function (bron, opties) {
+		if (!String(bron && bron.url || bron).split('?')[0].endsWith('index.pck')) return echt(bron, opties);
+		if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+		const onderweg = [];
+		let i = 0, klaar = 0;
+		const vul = () => { while (i < stukken.length && onderweg.length < tegelijk) { const p = haal(stukken[i++]); p.catch(() => {}); onderweg.push(p); } };
+		const rij = new ReadableStream({
+			async pull(uit) {
+				vul();
+				if (klaar >= stukken.length) { uit.close(); opruimen().catch(() => {}); return; }
+				const ruw = await onderweg.shift();
+				klaar++;
+				vul();
+				uit.enqueue(new Uint8Array(await new Response(new Response(ruw).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
+			}
+		}, { highWaterMark: 1 });
+		return Promise.resolve(new Response(rij, { headers: { 'Content-Length': String(maat) } }));
+	};
+	const tel = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+	window.jochemMag = false;
+})();
+</script>
+<script>
+// Bouwt shaders pas als ze nodig zijn, en op de achtergrond.
+// Godot maakt van elk materiaal meteen vier varianten en wacht op elke. In Chrome op Windows staat de
+// pagina dan minutenlang stil. Hier krijgt Godot direct antwoord. Het echte bouwen begint bij de eerste
+// tekenopdracht; tot het klaar is, wordt alleen dat ene ding overgeslagen.
+(function () {
+	const G = WebGL2RenderingContext.prototype, echt = {};
+	const COMPILE = 0x8B81, LINK = 0x8B82, UNIFORMS = 0x8B86, AF = 0x91B1, GEEN = 0xFFFFFFFF;
+	let gl = null, snel = null, nu = null, draait = null;
+	const wacht = new Set();
+	const stand = window.JochemShaders = { gebouwd: 0, bezig: 0, fout: 0 };
+	const pak = (naam, f) => { echt[naam] = G[naam]; G[naam] = f; };
+
+	function ontleed(p) {
+		// Een lijst van alle uniforms in de tekst. Wat later niet blijkt te bestaan, wordt gewoon genegeerd.
+		p.namen = new Map(); p.blokken = [];
+		for (const s of p.shaders) {
+			const t = s.bron.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, ''), vast = {};
+			for (const m of t.matchAll(/^\s*#define\s+(\w+)\s+(\d+)\b/gm)) vast[m[1]] = +m[2];
+			for (const m of t.matchAll(/\buniform\s+(\w+)\s*\{/g)) if (!p.blokken.includes(m[1])) p.blokken.push(m[1]);
+			for (const m of t.matchAll(/\buniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+([^;{}]+);/g))
+				for (const deel of m[1].split(',')) {
+					const d = deel.trim().match(/^(\w+)\s*(?:\[\s*(\w+)\s*\])?/);
+					if (d) p.namen.set(d[1], d[2] ? (+d[2] || vast[d[2]] || 64) : 1);
+				}
+		}
+		p.lijst = [...p.namen];
+		p.wereld = !p.terug && p.shaders.some(s => s.bron.includes('uniform OmniLightData'));
+	}
+	function begin(p) {
+		for (const s of p.shaders) { echt.shaderSource.call(gl, s, s.bron); echt.compileShader.call(gl, s); echt.attachShader.call(gl, p, s); }
+		echt.linkProgram.call(gl, p);
+		p.fase = 1; wacht.add(p); stand.bezig = wacht.size;
+	}
+	function rond(p) {
+		wacht.delete(p); stand.bezig = wacht.size;
+		if (!echt.getProgramParameter.call(gl, p, LINK)) {
+			p.fase = 3; stand.fout++;
+			console.error('Shader mislukt', echt.getProgramInfoLog.call(gl, p), ...p.shaders.map(s => echt.getShaderInfoLog.call(gl, s)));
+			return;
+		}
+		p.fase = 2; stand.gebouwd++;
+		echt.useProgram.call(gl, p); draait = p;
+		for (const [i, plek] of p.bind) { const k = echt.getUniformBlockIndex.call(gl, p, p.blokken[i]); if (k !== GEEN) echt.uniformBlockBinding.call(gl, p, k, plek); }
+		for (const [naam, [f, rest]] of p.stand) { const l = echt.getUniformLocation.call(gl, p, naam); if (l) echt[f].call(gl, l, ...rest); }
+		p.stand.clear();
+		for (const s of p.shaders) { if (s.weg) echt.deleteShader.call(gl, s); s.bron = ''; }
+	}
+	function klaar(p) {
+		if (p.fase === 2) { if (draait !== p) { echt.useProgram.call(gl, p); draait = p; } return true; }
+		if (p.fase === 3) return false;
+		if (!p.fase) begin(p);
+		// Alleen dingen in de 3D-wereld mogen even wegblijven. De rest, zoals menu's, moet meteen kloppen.
+		if (p.wereld && snel && !p.af) return false;
+		rond(p);
+		if (p.fase === 2) { echt.useProgram.call(gl, p); draait = p; }
+		return p.fase === 2;
+	}
+	function kijk() {
+		if (gl && snel) for (const p of wacht) if (echt.getProgramParameter.call(gl, p, AF)) { p.af = true; wacht.delete(p); stand.bezig = wacht.size; }
+		requestAnimationFrame(kijk);
+	}
+	requestAnimationFrame(kijk);
+	// Een regeltje onderin zolang er veel tegelijk gebouwd wordt.
+	addEventListener('DOMContentLoaded', () => {
+		const regel = document.createElement('div');
+		regel.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 16px;font:600 15px sans-serif;color:#fff;background:#0b1a1ccc;border-left:4px solid #ffc93c;pointer-events:none;z-index:9;display:none';
+		document.body.appendChild(regel);
+		setInterval(() => { const n = wacht.size; regel.style.display = n > 3 ? 'block' : 'none'; regel.textContent = 'Ulft wordt opgebouwd, nog ' + n; }, 200);
+	});
+
+	const eerste = c => { if (!gl) { gl = c; snel = c.getExtension('KHR_parallel_shader_compile'); } };
+	pak('createShader', function (soort) { eerste(this); return echt.createShader.call(this, soort); });
+	pak('createProgram', function () {
+		eerste(this);
+		const p = echt.createProgram.call(this);
+		if (this === gl) { p.eigen = true; p.shaders = []; p.fase = 0; p.bind = new Map(); p.stand = new Map(); }
+		return p;
+	});
+	pak('shaderSource', function (s, t) { if (this !== gl) return echt.shaderSource.call(this, s, t); s.bron = t; });
+	pak('compileShader', function (s) { if (this !== gl) return echt.compileShader.call(this, s); });
+	pak('getShaderParameter', function (s, w) { return this === gl && w === COMPILE ? true : echt.getShaderParameter.call(this, s, w); });
+	pak('getShaderInfoLog', function (s) { return this === gl ? '' : echt.getShaderInfoLog.call(this, s); });
+	pak('attachShader', function (p, s) { if (!p.eigen) return echt.attachShader.call(this, p, s); p.shaders.push(s); });
+	pak('deleteShader', function (s) { if (this !== gl || !s || !s.bron) return echt.deleteShader.call(this, s); s.weg = true; });
+	pak('deleteProgram', function (p) { if (p && p.eigen) { wacht.delete(p); stand.bezig = wacht.size; if (nu === p) nu = null; if (draait === p) draait = null; } return echt.deleteProgram.call(this, p); });
+	pak('linkProgram', function (p) { if (!p.eigen) return echt.linkProgram.call(this, p); ontleed(p); });
+	pak('getProgramInfoLog', function (p) { return p.eigen && p.fase < 2 ? '' : echt.getProgramInfoLog.call(this, p); });
+	pak('getProgramParameter', function (p, w) {
+		if (!p.eigen) return echt.getProgramParameter.call(this, p, w);
+		if (w === LINK) return p.fase !== 3;
+		if (w === UNIFORMS) return p.lijst.length;
+		if (p.fase < 2) { if (!p.fase) begin(p); rond(p); }
+		return echt.getProgramParameter.call(this, p, w);
+	});
+	pak('getAttribLocation', function (p, n) { if (p.eigen && p.fase < 2) { if (!p.fase) begin(p); rond(p); if (nu !== p) draait = null; } return echt.getAttribLocation.call(this, p, n); });
+	pak('getActiveUniform', function (p, i) { if (!p.eigen) return echt.getActiveUniform.call(this, p, i); const [n, k] = p.lijst[i]; return { name: k > 1 ? n + '[0]' : n, size: k, type: 0 }; });
+	pak('getUniformBlockIndex', function (p, n) { if (!p.eigen) return echt.getUniformBlockIndex.call(this, p, n); const i = p.blokken.indexOf(n); return i < 0 ? GEEN : i; });
+	pak('uniformBlockBinding', function (p, i, plek) {
+		if (!p.eigen) return echt.uniformBlockBinding.call(this, p, i, plek);
+		p.bind.set(i, plek);
+		if (p.fase === 2) { const k = echt.getUniformBlockIndex.call(gl, p, p.blokken[i]); if (k !== GEEN) echt.uniformBlockBinding.call(gl, p, k, plek); }
+	});
+	pak('getUniformLocation', function (p, n) { return p.eigen ? { p, n, l: undefined } : echt.getUniformLocation.call(this, p, n); });
+	pak('transformFeedbackVaryings', function (p, v, m) { p.terug = true; if (!p.eigen) return echt.transformFeedbackVaryings.call(this, p, v, m); return echt.transformFeedbackVaryings.call(this, p, v, m); });
+	pak('useProgram', function (p) {
+		if (p && !p.eigen) { nu = null; draait = null; return echt.useProgram.call(this, p); }
+		nu = p;
+		if (!p || p.fase === 2) { echt.useProgram.call(this, p); draait = p; }
+	});
+	for (const f of Object.getOwnPropertyNames(G).filter(n => /^uniform(Matrix)?\d/.test(n))) pak(f, function (plek, ...rest) {
+		if (!plek || plek.p === undefined) return echt[f].call(this, plek, ...rest);
+		const p = plek.p;
+		if (p.fase === 2) {
+			if (plek.l === undefined) plek.l = echt.getUniformLocation.call(gl, p, plek.n);
+			if (plek.l) echt[f].call(gl, plek.l, ...rest);
+			return;
+		}
+		// Nog niet gebouwd: onthoud de laatste waarde. Reeksen wijzen naar het geheugen van het spel, dus kopiëren.
+		const i = rest.findIndex(x => ArrayBuffer.isView(x));
+		if (i >= 0) { const [reeks, van, n] = rest.slice(i); rest = [...rest.slice(0, i), van === undefined ? reeks.slice() : reeks.slice(van, van + n)]; }
+		p.stand.set(plek.n, [f, rest]);
+	});
+	for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) pak(f, function (...a) {
+		if (this === gl && nu && !(nu.fase === 2 && draait === nu) && !klaar(nu)) return;
+		return echt[f].apply(this, a);
+	});
+	// Bij het opbouwen leest Godot vormen terug van de videokaart, duizenden keren, en wacht elke keer. In de
+	// eerste minuut bewaren we daarom zelf een kopie van wat erheen gaat. Daarna wordt die weggegooid.
+	const ARRAY = 34962, INDEX = 34963, bij = new Map();
+	let kopie = new WeakMap(), bewaar = true;
+	pak('bindBuffer', function (doel, b) { if (this === gl) bij.set(doel, b); return echt.bindBuffer.call(this, doel, b); });
+	pak('bindVertexArray', function (v) { if (this === gl) bij.delete(INDEX); return echt.bindVertexArray.call(this, v); });
+	pak('bufferData', function (doel, data, soort, van, n) {
+		const b = this === gl && bewaar ? bij.get(doel) : null;
+		if (b) { if (ArrayBuffer.isView(data) && (doel === ARRAY || doel === INDEX)) kopie.set(b, new Uint8Array(data.buffer, data.byteOffset + (van || 0) * data.BYTES_PER_ELEMENT, n ? n * data.BYTES_PER_ELEMENT : data.byteLength - (van || 0) * data.BYTES_PER_ELEMENT).slice()); else kopie.delete(b); }
+		return van === undefined ? echt.bufferData.call(this, doel, data, soort) : echt.bufferData.call(this, doel, data, soort, van, n);
+	});
+	pak('bufferSubData', function (doel, plek, data, van, n) {
+		const b = this === gl && bewaar ? bij.get(doel) : null, k = b && kopie.get(b);
+		if (k) { const s = data.BYTES_PER_ELEMENT, d = new Uint8Array(data.buffer, data.byteOffset + (van || 0) * s, n ? n * s : data.byteLength - (van || 0) * s); if (plek + d.length <= k.length) k.set(d, plek); else kopie.delete(b); }
+		return van === undefined ? echt.bufferSubData.call(this, doel, plek, data) : echt.bufferSubData.call(this, doel, plek, data, van, n);
+	});
+	pak('getBufferSubData', function (doel, plek, uit, van, n) {
+		const b = this === gl && bewaar ? bij.get(doel) : null, k = b && kopie.get(b);
+		if (k && uit.BYTES_PER_ELEMENT === 1 && plek + n <= k.length) { stand.kopie = (stand.kopie || 0) + 1; uit.set(k.subarray(plek, plek + n), van || 0); return; }
+		stand.terug = (stand.terug || 0) + 1;
+		return echt.getBufferSubData.call(this, doel, plek, uit, van, n);
+	});
+	pak('copyBufferSubData', function (a, b, ...r) { const d = bij.get(b); if (d) kopie.delete(d); return echt.copyBufferSubData.call(this, a, b, ...r); });
+	pak('bindBufferBase', function (doel, i, b) { if (this === gl) { bij.set(doel, b); if (doel === 0x8C8E && b) kopie.delete(b); } return echt.bindBufferBase.call(this, doel, i, b); });
+	pak('bindBufferRange', function (doel, i, b, ...r) { if (this === gl) { bij.set(doel, b); if (doel === 0x8C8E && b) kopie.delete(b); } return echt.bindBufferRange.call(this, doel, i, b, ...r); });
+	setInterval(() => { if (bewaar && stand.gebouwd > 20) { stand.oud = (stand.oud || 0) + 1; if (stand.oud > 9) { bewaar = false; kopie = new WeakMap(); } } }, 5000);
+	pak('beginTransformFeedback', function (m) { if (this === gl && nu) klaar(nu); return echt.beginTransformFeedback.call(this, m); });
+})();
+</script>
+<style>
+#jochem{position:fixed;inset:0;z-index:9;background:#0b1a1c url(laadbeeld.webp) center 40%/cover;color:#fff4dc;font-family:Barlow Condensed,Arial Narrow,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:9vh;box-sizing:border-box;transition:opacity .9s;overflow:hidden}
+#jochem:before{content:"";position:absolute;inset:0;background:linear-gradient(#07111455 0,#07111433 38%,#071114e6 72%,#071114 100%)}
+#jochem>*{position:relative}
+#jochem .z{position:absolute;left:61%;top:18%;font:italic 800 44px Barlow Condensed,Arial Narrow,Arial,sans-serif;color:#ffe08a;opacity:0;animation:zz 3.6s ease-in infinite}
+#jochem .z:nth-child(2){animation-delay:1.2s;font-size:60px}#jochem .z:nth-child(3){animation-delay:2.4s;font-size:78px}
+@keyframes zz{0%{transform:translate(0,30px);opacity:0}25%{opacity:.9}100%{transform:translate(70px,-90px) rotate(12deg);opacity:0}}
+#jochem h1{font-size:clamp(34px,6.4vw,92px);font-style:italic;margin:0;letter-spacing:.02em;line-height:1}
+#jochem p{font-size:20px;color:#9fb8b4;margin:14px 0 0}
+#jochem #eerst{max-width:min(520px,84vw);text-align:center}#jochem #eerst p{color:#fff4dc}#jochem #eerst button{margin-top:22px;padding:12px 26px;font:600 20px Barlow Condensed,Arial Narrow,Arial,sans-serif;color:#0b1a1c;background:#ffc93c;border:0;cursor:pointer}
+#jochem .baan{width:min(560px,74vw);height:10px;background:#ffffff1c;margin-top:30px;overflow:hidden;transform:skewX(-24deg)}
+#jochem .vol{height:100%;width:0;background:#ffc93c;transition:width .5s;position:relative;overflow:hidden}
+#jochem .vol:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff0 0,#fffb 50%,#fff0 100%);width:120px;animation:glijd 1.5s linear infinite}
+@keyframes glijd{from{transform:translateX(-140px)}to{transform:translateX(620px)}}
+#jochem a{color:#ffc93c}#jochem .hoek{position:absolute;right:26px;top:22px;font-size:18px}
+#dwars{display:none;position:fixed;inset:0;z-index:20;background:#0b1a1cee;color:#fff4dc;font:600 28px Barlow Condensed,Arial Narrow,Arial,sans-serif;align-items:center;justify-content:center}
+@media (orientation:portrait){#jochem:not(:has(#eerst))~#dwars,body:not(:has(#jochem)) #dwars{display:flex}}
+@media (prefers-reduced-motion:reduce){#jochem .z,#jochem .vol:after{animation:none}}
+</style>
+<script>
+addEventListener('DOMContentLoaded', () => {
+	const d = document.createElement('div'); d.id = 'jochem';
+	d.innerHTML = '<b class="z">z</b><b class="z">Z</b><b class="z">Z</b><h1>JOCHEM SIMULATOR</h1><p>Ulft wordt opgehaald</p><div class="baan"><div class="vol"></div></div>';
+	document.body.append(d);
+	if (window.jochemWacht) {
+		const t = document.createElement('div'); t.id = 'eerst';
+		t.innerHTML = '<p>Telefoonversie, 269 MB. Laad hem het liefst via wifi en houd je telefoon dwars.</p><button>Spelen op je telefoon</button><p><a href=../?computer>Liever de computerversie</a></p>';
+		d.querySelector('p').style.display = d.querySelector('.baan').style.display = 'none';
+		d.append(t);
+		t.querySelector('button').onclick = () => { const s = document.documentElement; if (s.requestFullscreen) s.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); t.remove(); d.querySelector('p').style.display = d.querySelector('.baan').style.display = ''; window.jochemWacht(); };
+	}
+	const dwars = document.createElement('div'); dwars.id = 'dwars'; dwars.textContent = 'Draai je telefoon'; document.body.append(dwars);
+	const p = d.querySelector('p'), v = d.querySelector('.vol'), balk = document.getElementById('status-progress'), melding = document.getElementById('status-notice');
+	const kijk = setInterval(() => {
+		if (balk && balk.max > 1) v.style.width = 50 * balk.value / balk.max + '%';
+		if (melding && melding.style.display === 'block') { clearInterval(kijk); d.remove(); }
+	}, 250);
+	window.jochemZeg = (deel, tekst) => { clearInterval(kijk); v.style.width = 100 * deel + '%'; p.textContent = tekst; };
+	window.jochemKlaar = () => { clearInterval(kijk); v.style.width = '100%'; d.style.opacity = 0; d.style.pointerEvents = 'none'; setTimeout(() => d.remove(), 1000); };
+});
+</script>
+
+<meta name="robots" content="noindex, nofollow">
+</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":291503204,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		(window.jochemMag ? Promise.resolve() : new Promise(r => { window.jochemWacht = r; })).then(() => engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		})).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
